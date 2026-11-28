@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Enseignants{% endblock %}
+{% block content %}
+<h1>Enseignants</h1>
+<div class="card"><h2>Ajouter un enseignant</h2>
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Nom complet<input name="full_name" required></label>
+  <label>Matière<select name="subject_id">{% for s in subjects %}<option value="{{ s.id }}">{{ s.name }}</option>{% endfor %}</select></label>
+  <label>Heures contractuelles<input name="weekly_hours" type="number" value="18" style="width:100px"></label><button>Ajouter</button></form></div>
+<div class="card"><table><thead><tr><th>Enseignant</th><th>Matière</th><th>Heures/sem.</th><th>Identifiant</th></tr></thead><tbody>
+{% for t in teachers %}<tr><td>{{ t.full_name }}</td><td>{{ t.subject.name }}</td><td>{{ t.weekly_hours }}</td><td>{{ t.user.username if t.user }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

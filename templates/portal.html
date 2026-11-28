@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Mon espace{% endblock %}
+{% block content %}
+{% if not st %}<h1>Mon espace</h1><div class="alert warn">Aucun élève associé à ce compte.</div>
+{% else %}
+<h1>{{ st.full_name }} — {{ st.classe.name if st.classe }}</h1>
+{% if kids|length > 1 %}<div class="tabs">{% for k in kids %}<a href="{{ url_for('portal', student=k.id) }}" class="{{ 'on' if k.id == st.id }}">{{ k.first_name }}</a>{% endfor %}</div>{% endif %}
+<div class="card"><h2>Bulletin de notes (/20)</h2>
+<table><thead><tr><th>Matière</th>{% for y, t in cols %}<th>T{{ t }} {{ ylabel(y) }}</th>{% endfor %}</tr></thead><tbody>
+{% for sub, row in grid.items() %}<tr><td>{{ sub }}</td>{% for col in cols %}<td>{{ row.get(col, '-') }}</td>{% endfor %}</tr>{% endfor %}
+<tr><th>Moyenne générale</th>{% for col in cols %}<th>{{ avgs[col] if avgs[col] is not none else '-' }}</th>{% endfor %}</tr></tbody></table></div>
+<div class="grid2">
+<div class="card"><h2>Absences et retards ({{ ylabel(CURRENT_YEAR) }})</h2>
+<table><thead><tr><th>Date</th><th>Type</th><th>Justifiée</th></tr></thead><tbody>
+{% for a in absn %}<tr><td>{{ a.date.strftime('%d/%m/%Y') }}</td><td>{{ 'Retard' if a.late else 'Absence' }}</td><td>{{ 'Oui' if a.justified else 'Non' }}</td></tr>{% else %}<tr><td colspan="3" class="muted">Aucune.</td></tr>{% endfor %}</tbody></table></div>
+{% if me.role == 'parent' %}<div class="card"><h2>Paiements</h2>
+<table><thead><tr><th>Échéance</th><th>Montant</th><th>Statut</th></tr></thead><tbody>
+{% for i in invs %}{% set rest = i.amount - (i.paid_amount or 0) %}<tr><td>{{ i.due_date.strftime('%d/%m/%Y') }}</td><td>{{ '%.0f'|format(i.amount) }} TND</td>
+<td>{% if rest < 0.01 %}<span class="badge ok">Payée</span>{% elif i.due_date <= today %}<span class="badge danger">En retard ({{ '%.0f'|format(rest) }} TND)</span>{% else %}<span class="badge">À venir</span>{% endif %}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+</div>
+{% endif %}
+{% endblock %}

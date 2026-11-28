@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Messages{% endblock %}
+{% block content %}
+<h1>Messagerie</h1>
+{% if me.role in ('admin','directeur','parent') %}<p><a class="btn" href="{{ url_for('message_new') }}">{{ 'Envoyer une réclamation / demande' if me.role == 'parent' else 'Nouveau message aux parents' }}</a></p>{% endif %}
+<div class="card"><h2>Boîte de réception</h2><table><thead><tr><th>Date</th><th>De</th><th>Objet</th><th>Type</th><th></th></tr></thead><tbody>
+{% for m in inbox %}<tr><td>{{ m.sent_at.strftime('%d/%m/%Y') }}</td><td>{{ m.sender.full_name }}</td><td><a href="{{ url_for('message_view', id_=m.id) }}">{{ m.subject }}</a></td>
+<td>{{ 'Réclamation' if m.kind == 'claim' else 'Message' }}</td><td>{% if not m.read_at %}<span class="badge warn">Non lu</span>{% endif %}</td></tr>
+{% else %}<tr><td colspan="5" class="muted">Aucun message.</td></tr>{% endfor %}</tbody></table></div>
+{% if sent %}<div class="card"><h2>Envoyés</h2><table><thead><tr><th>Date</th><th>À</th><th>Objet</th><th>Lu</th></tr></thead><tbody>
+{% for m in sent %}<tr><td>{{ m.sent_at.strftime('%d/%m/%Y') }}</td><td>{{ m.recipient.full_name }}</td><td>{{ m.subject }}</td><td>{{ 'Oui' if m.read_at else 'Non' }}</td></tr>{% endfor %}</tbody></table></div>{% endif %}
+{% endblock %}

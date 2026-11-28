@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Emploi du temps{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+{% if classes_opts %}
+<form method="get" class="row"><label>Classe<select name="classe" onchange="this.form.submit()">{% for c in classes_opts %}<option value="{{ c.id }}" {{ 'selected' if c.id == sel }}>{{ c.name }}</option>{% endfor %}</select></label></form>
+{% endif %}
+<div class="card" style="overflow-x:auto"><table class="tt"><thead><tr><th>Heure</th>{% for d in DAYS %}<th>{{ d }}</th>{% endfor %}</tr></thead><tbody>
+{% for h in range(6) %}<tr><th>{{ HOURS[h] }}</th>
+{% for d in range(5) %}{% set s = grid.get((d, h)) %}<td>{% if s %}<div class="cell"><b>{{ s.subject.name }}</b><br>
+{% if teacher_view %}{{ s.classe.name }}{% else %}{{ s.teacher.full_name }}{% endif %}<br><span class="muted">{{ s.room }}</span></div>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

@@ -1,0 +1,20 @@
+{% extends 'base.html' %}
+{% block title %}Élèves{% endblock %}
+{% block content %}
+<h1>Élèves</h1>
+<div class="card"><h2>Inscrire un élève</h2>
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Prénom<input name="first_name" required></label><label>Nom<input name="last_name" required></label>
+  <label>Classe<select name="classe_id" required>{% for c in classes %}<option value="{{ c.id }}">{{ c.name }}</option>{% endfor %}</select></label>
+  <label>Ville<input name="city"></label>
+  <label>Parent existant<select name="parent_id"><option value="">— nouveau parent —</option>{% for p in parents %}<option value="{{ p.id }}">{{ p.full_name }}</option>{% endfor %}</select></label>
+  <label>Nom du nouveau parent<input name="parent_name"></label><button>Inscrire</button></form>
+<p class="muted">Les comptes élève et parent sont créés automatiquement avec un mot de passe temporaire affiché une seule fois.</p></div>
+<div class="card">
+<form method="get" class="row"><label>Filtrer par classe<select name="classe" onchange="this.form.submit()"><option value="">Toutes</option>{% for c in classes %}<option value="{{ c.id }}" {{ 'selected' if cid == c.id }}>{{ c.name }}</option>{% endfor %}</select></label></form>
+<table><thead><tr><th>Élève</th><th>Classe</th><th>Ville</th><th>Parent</th><th>Depuis</th><th></th></tr></thead><tbody>
+{% for s in students %}<tr><td>{{ s.full_name }}</td><td>{{ s.classe.name if s.classe }}</td><td>{{ s.city }}</td><td>{{ s.parent.full_name if s.parent }}</td><td>{{ ylabel(s.start_year) }}</td>
+<td><form method="post" action="{{ url_for('student_leave', id_=s.id) }}" class="row" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}">
+<input name="reason" placeholder="Motif de départ" style="width:150px"><button class="sec" onclick="return confirm('Marquer cet élève comme parti ?')">Départ</button></form></td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
