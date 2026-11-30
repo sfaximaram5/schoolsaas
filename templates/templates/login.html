@@ -1,14 +1,127 @@
-{% extends 'base.html' %}
-{% block title %}Connexion{% endblock %}
-{% block content %}
-<div class="card" style="padding:28px">
-  <h1 style="text-align:center">🎓 SchoolSaaS</h1>
-  <p class="muted" style="text-align:center;margin-top:-8px">Plateforme cloud de gestion scolaire multi-écoles</p>
-  <form method="post">
-    <input type="hidden" name="csrf" value="{{ csrf }}">
-    <div class="row"><label style="width:100%">Identifiant<input name="username" required autofocus style="width:100%"></label></div>
-    <div class="row"><label style="width:100%">Mot de passe<input name="password" type="password" required style="width:100%"></label></div>
-    <button style="width:100%">Se connecter</button>
-  </form>
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Connexion · SchoolSaaS</title>
+<style>
+:root{--ink:#0f172a;--mut:#64748b;--line:#e2e8f0;--pri:#2563eb;--pri2:#1d4ed8;--bg:#f1f5f9}
+*{box-sizing:border-box}
+body{margin:0;font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--ink);background:var(--bg);min-height:100vh}
+.wrap{display:grid;grid-template-columns:minmax(300px,42%) 1fr;min-height:100vh}
+.brand{background:linear-gradient(160deg,#0f172a 0%,#1e3a8a 55%,#2563eb 100%);color:#fff;padding:48px 44px;display:flex;flex-direction:column;justify-content:center;gap:26px}
+.logo{display:flex;align-items:center;gap:12px;font-size:26px;font-weight:800;letter-spacing:-.02em}
+.logo span{display:grid;place-items:center;width:46px;height:46px;border-radius:12px;background:rgba(255,255,255,.15);font-size:26px}
+.brand h2{margin:0;font-size:24px;line-height:1.3;font-weight:700}
+.brand p{margin:0;color:#cbd5e1;line-height:1.6}
+.feat{list-style:none;margin:0;padding:0;display:grid;gap:10px}
+.feat li{display:flex;gap:10px;align-items:flex-start;color:#e2e8f0;font-size:14.5px}
+.feat li:before{content:"✓";flex:none;display:grid;place-items:center;width:22px;height:22px;border-radius:50%;background:rgba(255,255,255,.18);font-size:12px;font-weight:700}
+.main{padding:40px 36px;display:flex;justify-content:center;align-items:flex-start}
+.panel{width:100%;max-width:640px}
+.card{background:#fff;border:1px solid var(--line);border-radius:16px;padding:26px;box-shadow:0 8px 24px rgba(15,23,42,.06);margin-bottom:20px}
+h1{margin:0 0 4px;font-size:24px;letter-spacing:-.01em}
+.sub{margin:0 0 18px;color:var(--mut);font-size:14.5px}
+label{display:block;font-size:13px;font-weight:600;color:#334155;margin-bottom:6px}
+.field{margin-bottom:14px;position:relative}
+input{font:inherit;width:100%;padding:11px 13px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;outline:none}
+input:focus{border-color:var(--pri);box-shadow:0 0 0 3px rgba(37,99,235,.15)}
+.eye{position:absolute;right:8px;top:30px;border:0;background:none;cursor:pointer;color:var(--mut);font-size:13px;padding:6px 8px;border-radius:8px}
+.eye:hover{background:#f1f5f9}
+.go{width:100%;font:inherit;font-weight:700;background:var(--pri);color:#fff;border:0;border-radius:10px;padding:12px;cursor:pointer;margin-top:4px}
+.go:hover{background:var(--pri2)}
+.alert{background:#fef2f2;border:1px solid #fecaca;color:#991b1b;padding:10px 14px;border-radius:10px;margin-bottom:14px;font-size:14px}
+.alert.ok{background:#ecfdf5;border-color:#a7f3d0;color:#065f46}
+.demo h2{margin:0 0 4px;font-size:18px}
+.demo .hint{margin:0 0 14px;color:var(--mut);font-size:13.5px}
+.tabs{display:flex;gap:8px;margin-bottom:14px;flex-wrap:wrap}
+.tab{font:inherit;font-size:13.5px;font-weight:600;border:1px solid var(--line);background:#f8fafc;color:#334155;border-radius:999px;padding:7px 14px;cursor:pointer}
+.tab.on{background:var(--pri);border-color:var(--pri);color:#fff}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.tile{font:inherit;text-align:left;background:#fff;border:1px solid var(--line);border-radius:12px;padding:12px 14px;cursor:pointer;display:grid;gap:6px;transition:.15s}
+.tile:hover{border-color:var(--pri);box-shadow:0 4px 14px rgba(37,99,235,.14);transform:translateY(-1px)}
+.tile .top{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14.5px}
+.tile .ico{display:grid;place-items:center;width:30px;height:30px;border-radius:9px;background:#eff6ff;font-size:16px}
+.tile .cred{font-size:12.5px;color:var(--mut);line-height:1.55}
+.tile code{font-family:Consolas,"SF Mono",monospace;background:#f1f5f9;border-radius:5px;padding:1px 6px;color:#0f172a;font-size:12.5px}
+.tile .cta{font-size:12px;font-weight:700;color:var(--pri)}
+.panelx{display:none}.panelx.on{display:block}
+.note{margin:14px 0 0;font-size:12.5px;color:var(--mut)}
+.sa{margin-top:12px;font-size:13px;color:var(--mut)}
+.sa button{font:inherit;font-size:13px;border:0;background:none;color:var(--pri);cursor:pointer;font-weight:600;padding:0;text-decoration:underline}
+@media(max-width:900px){.wrap{grid-template-columns:1fr}.brand{padding:28px 24px;gap:14px}.feat{display:none}.main{padding:22px 16px}}
+@media(max-width:520px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <aside class="brand">
+    <div class="logo"><span>🎓</span>SchoolSaaS</div>
+    <h2>La gestion scolaire dans le cloud, avec aide à la décision.</h2>
+    <p>Une seule plateforme pour plusieurs établissements, des accès adaptés à chaque profil et des tableaux de bord pour piloter l'école.</p>
+    <ul class="feat">
+      <li>Multi-école : chaque établissement est isolé des autres</li>
+      <li>6 profils : administrateur, directeur, enseignant, comptable, parent, élève</li>
+      <li>10 tableaux de bord BI, alertes et prévisions</li>
+      <li>Paiements, notes, bulletins, absences, emplois du temps</li>
+    </ul>
+  </aside>
+
+  <main class="main"><div class="panel">
+    <div class="card">
+      <h1>Connexion</h1>
+      <p class="sub">Entrez vos identifiants ou utilisez un compte de démonstration ci-dessous.</p>
+      {% with msgs = get_flashed_messages(with_categories=true) %}{% for cat, m in msgs %}<div class="alert {{ 'ok' if cat == 'ok' else '' }}">{{ m }}</div>{% endfor %}{% endwith %}
+      <form method="post" id="f" autocomplete="on">
+        <input type="hidden" name="csrf" value="{{ csrf }}">
+        <div class="field"><label for="u">Identifiant</label><input id="u" name="username" required autofocus autocomplete="username" placeholder="ex : directeur_sousse"></div>
+        <div class="field"><label for="p">Mot de passe</label><input id="p" name="password" type="password" required autocomplete="current-password" placeholder="Votre mot de passe"><button type="button" class="eye" id="eye">Afficher</button></div>
+        <button class="go">Se connecter</button>
+      </form>
+    </div>
+
+    <div class="card demo">
+      <h2>Accès rapide — comptes de démonstration</h2>
+      <p class="hint">Cliquez sur un profil : vous êtes connecté directement. Les données sont fictives.</p>
+      <div class="tabs">
+        <button type="button" class="tab on" data-tab="sousse">École Ibn Khaldoun · Sousse</button>
+        <button type="button" class="tab" data-tab="tunis">École El Farabi · Tunis</button>
+      </div>
+      {% for code in ['sousse', 'tunis'] %}
+      <div class="panelx {{ 'on' if code == 'sousse' }}" id="tab-{{ code }}">
+        <div class="grid">
+          {% for ico, label, user, pw in [
+            ('🛠️', "Administrateur", 'admin_' ~ code, 'Admin#2026'),
+            ('📊', 'Directeur', 'directeur_' ~ code, 'Dir#2026'),
+            ('👩‍🏫', 'Enseignant', 'prof_' ~ code, 'Prof#2026'),
+            ('💰', 'Comptable', 'comptable_' ~ code, 'Compta#2026'),
+            ('👨‍👩‍👧', 'Parent', 'parent_' ~ code, 'Parent#2026'),
+            ('🎒', 'Élève', 'eleve_' ~ code, 'Eleve#2026')] %}
+          <button type="button" class="tile" data-u="{{ user }}" data-p="{{ pw }}">
+            <span class="top"><span class="ico">{{ ico }}</span>{{ label }}</span>
+            <span class="cred">Identifiant : <code>{{ user }}</code><br>Mot de passe : <code>{{ pw }}</code></span>
+            <span class="cta">Se connecter →</span>
+          </button>
+          {% endfor %}
+        </div>
+      </div>
+      {% endfor %}
+      <p class="sa">Gestion de la plateforme (création d'écoles) : <button type="button" data-u="superadmin" data-p="Super#2026" class="quick">superadmin</button> · <code>Super#2026</code></p>
+      <p class="note">Comptes de démonstration avec mots de passe temporaires : aucune donnée personnelle réelle.</p>
+    </div>
+  </div></main>
 </div>
-{% endblock %}
+<script>
+const f = document.getElementById('f');
+document.querySelectorAll('[data-u]').forEach(b => b.addEventListener('click', () => {
+  f.username.value = b.dataset.u; f.password.value = b.dataset.p; f.submit();
+}));
+document.querySelectorAll('.tab').forEach(t => t.addEventListener('click', () => {
+  document.querySelectorAll('.tab').forEach(x => x.classList.toggle('on', x === t));
+  document.querySelectorAll('.panelx').forEach(x => x.classList.toggle('on', x.id === 'tab-' + t.dataset.tab));
+}));
+const eye = document.getElementById('eye'), pw = document.getElementById('p');
+eye.addEventListener('click', () => { const s = pw.type === 'password'; pw.type = s ? 'text' : 'password'; eye.textContent = s ? 'Masquer' : 'Afficher'; });
+</script>
+</body>
+</html>
