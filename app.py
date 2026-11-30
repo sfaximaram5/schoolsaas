@@ -1,9 +1,11 @@
 import os
 import secrets
+from collections import defaultdict
 from datetime import date, datetime
 from functools import wraps
 
 from flask import (Flask, render_template, request, redirect, url_for, session, flash, abort, g)
+from sqlalchemy import or_
 from werkzeug.security import check_password_hash, generate_password_hash
 
 import bi
@@ -75,6 +77,8 @@ def create_app():
             n.append(('Comptes utilisateurs', url_for('admin_users')))
             n.append(('Paiements', url_for('finance')))
             n.append(('Emplois du temps', url_for('timetable')))
+            n.append(('Gérer les emplois du temps', url_for('timetable_edit')))
+            n.append(('Absences enseignants', url_for('replacements')))
             n.append(('Absences', url_for('absences_pick')))
             n.append(('Messages', url_for('messages')))
         if r == 'enseignant':
@@ -86,6 +90,7 @@ def create_app():
             n += [('Messages', url_for('messages'))]
         if r == 'comptable':
             n += [('Messages', url_for('messages'))]
+        n.append(('Mon mot de passe', url_for('change_password')))
         return n
 
     def need(*roles):
@@ -574,6 +579,290 @@ def create_app():
         absn = of_school(Absence).filter_by(student_id=st.id).filter(Absence.date >= date(CURRENT_YEAR, 9, 1)).order_by(Absence.date.desc()).all()
         invs = of_school(Invoice).filter_by(student_id=st.id).order_by(Invoice.due_date).all() if g.user.role == 'parent' else []
         return render_template('portal.html', kids=kids, st=st, grid=grid, cols=cols, avgs=avgs, absn=absn, invs=invs, today=date.today())
+
+    # ------------------------------------------------------------------ mot de passe
+    @app.route('/account/password', methods=['GET', 'POST'])
+    @need()
+    def change_password():
+        if request.method == 'POST':
+            cur = request.form.get('current', '')
+            new = request.form.get('new', '')
+            conf = request.form.get('confirm', '')
+            if not check_password_hash(g.user.password_hash, cur):
+                flash('Mot de passe actuel incorrect.', 'error')
+            elif len(new) < 8:
+                flash('Le nouveau mot de passe doit contenir au moins 8 caractères.', 'error')
+            elif new != conf:
+                flash('La confirmation ne correspond pas.', 'error')
+            else:
+                g.user.password_hash = generate_password_hash(new)
+                db.session.commit()
+                flash('Mot de passe modifié.', 'ok')
+                return redirect(url_for('home'))
+        return render_template('password.html')
+
+    # ------------------------------------------------------------------ emplois du temps (gestion)
+    @app.route('/timetable/edit')
+    @need(*BI_ROLES)
+    def timetable_edit():
+        classes = of_school(Classe).order_by(Classe.level, Classe.name).all()
+        sel = request.args.get('classe', type=int)
+        classe = next((c for c in classes if c.id == sel), classes[0] if classes else None)
+        slots = of_school(Slot).filter_by(classe_id=classe.id).all() if classe else []
+        grid = {(s.day, s.hour): s for s in slots}
+        teachers = of_school(Teacher).order_by(Teacher.full_name).all()
+        return render_template('timetable_edit.html', classes=classes, classe=classe, grid=grid, teachers=teachers)
+
+    @app.route('/timetable/add', methods=['POST'])
+    @need(*BI_ROLES)
+    def timetable_add():
+        classe = get_or_404(Classe, request.form.get('classe_id', type=int))
+        teacher = of_school(Teacher).filter_by(id=request.form.get('teacher_id', type=int)).first()
+        day = request.form.get('day', type=int)
+        hour = request.form.get('hour', type=int)
+        room = request.form.get('room', '').strip() or classe.room or ''
+        back = redirect(url_for('timetable_edit', classe=classe.id))
+        if not teacher or day not in range(5) or hour not in range(6):
+            flash('Données invalides.', 'error')
+            return back
+        q = of_school(Slot).filter_by(day=day, hour=hour)
+        if q.filter_by(classe_id=classe.id).first():
+            flash('Cette classe a déjà un cours sur ce créneau.', 'error')
+        elif q.filter_by(teacher_id=teacher.id).first():
+            flash(f'{teacher.full_name} a déjà un cours sur ce créneau.', 'error')
+        elif room and q.filter_by(room=room).first():
+            flash(f'La salle {room} est déjà occupée sur ce créneau.', 'error')
+        else:
+            db.session.add(Slot(school_id=sid(), classe_id=classe.id, teacher_id=teacher.id,
+                                subject_id=teacher.subject_id, day=day, hour=hour, room=room))
+            db.session.commit()
+            flash('Cours ajouté.', 'ok')
+        return back
+
+    @app.route('/timetable/delete/<int:id_>', methods=['POST'])
+    @need(*BI_ROLES)
+    def timetable_delete(id_):
+        s = get_or_404(Slot, id_)
+        cid = s.classe_id
+        db.session.delete(s)
+        db.session.commit()
+        flash('Cours supprimé.', 'ok')
+        return redirect(url_for('timetable_edit', classe=cid))
+
+    # ------------------------------------------------------------------ absences et remplacements d'enseignants
+    @app.route('/replacements', methods=['GET', 'POST'])
+    @need(*BI_ROLES)
+    def replacements():
+        teachers = of_school(Teacher).order_by(Teacher.full_name).all()
+        if request.method == 'POST':
+            t = of_school(Teacher).filter_by(id=request.form.get('teacher_id', type=int)).first()
+            sub_id = request.form.get('substitute_id', type=int)
+            sub = of_school(Teacher).filter_by(id=sub_id).first() if sub_id else None
+            try:
+                d = date.fromisoformat(request.form['date'])
+            except (ValueError, KeyError):
+                d = None
+            if not t or not d or (sub and sub.id == t.id):
+                flash('Données invalides.', 'error')
+            else:
+                db.session.add(TeacherAbsence(school_id=sid(), teacher_id=t.id, substitute_id=sub.id if sub else None,
+                                              date=d, reason=request.form.get('reason', '').strip()))
+                db.session.commit()
+                flash('Absence enregistrée.', 'ok')
+            return redirect(url_for('replacements'))
+        rows = of_school(TeacherAbsence).order_by(TeacherAbsence.date.desc()).limit(100).all()
+        return render_template('replacements.html', rows=rows, teachers=teachers, today=date.today())
+
+    @app.route('/replacements/<int:id_>/assign', methods=['POST'])
+    @need(*BI_ROLES)
+    def replacement_assign(id_):
+        a = get_or_404(TeacherAbsence, id_)
+        sub = of_school(Teacher).filter_by(id=request.form.get('substitute_id', type=int)).first()
+        if not sub or sub.id == a.teacher_id:
+            flash('Remplaçant invalide.', 'error')
+        else:
+            a.substitute_id = sub.id
+            db.session.commit()
+            flash('Remplaçant affecté.', 'ok')
+        return redirect(url_for('replacements'))
+
+    @app.route('/replacements/<int:id_>/delete', methods=['POST'])
+    @need(*BI_ROLES)
+    def replacement_delete(id_):
+        a = get_or_404(TeacherAbsence, id_)
+        db.session.delete(a)
+        db.session.commit()
+        flash('Absence supprimée.', 'ok')
+        return redirect(url_for('replacements'))
+
+    # ------------------------------------------------------------------ bulletin
+    TERM_OPTIONS = [(2025, 1), (2025, 2), (2025, 3), (CURRENT_YEAR, 1)]
+
+    def appreciation(v):
+        if v is None:
+            return '-'
+        if v >= 16:
+            return 'Excellent travail'
+        if v >= 14:
+            return 'Très bien'
+        if v >= 12:
+            return 'Bien'
+        if v >= 10:
+            return 'Assez bien'
+        if v >= 8:
+            return "Insuffisant : doit fournir plus d'efforts"
+        return 'Très insuffisant : un accompagnement est recommandé'
+
+    @app.route('/bulletin/<int:id_>')
+    @need('admin', 'directeur', 'parent', 'eleve')
+    def bulletin(id_):
+        st = get_or_404(Student, id_)
+        role = g.user.role
+        if (role == 'eleve' and st.user_id != g.user.id) or (role == 'parent' and st.parent_id != g.user.id):
+            abort(403)
+        year = request.args.get('year', CURRENT_YEAR, type=int)
+        term = request.args.get('term', 1, type=int)
+        if (year, term) not in TERM_OPTIONS:
+            year, term = CURRENT_YEAR, 1
+        subjects = of_school(Subject).order_by(Subject.id).all()
+        ids = [s.id for s in of_school(Student).filter_by(classe_id=st.classe_id, leave_year=None).all()] if st.classe_id else []
+        if st.id not in ids:
+            ids.append(st.id)
+        allg = of_school(Grade).filter(Grade.student_id.in_(ids), Grade.year == year, Grade.term == term).all()
+        by_sub, by_stu, mine = defaultdict(list), defaultdict(list), {}
+        for gr in allg:
+            by_sub[gr.subject_id].append(gr.value)
+            by_stu[gr.student_id].append(gr.value)
+            if gr.student_id == st.id:
+                mine[gr.subject_id] = gr.value
+        rows = [(s.name, mine[s.id], round(sum(by_sub[s.id]) / len(by_sub[s.id]), 1), appreciation(mine[s.id]))
+                for s in subjects if s.id in mine]
+        avgs = {k: sum(v) / len(v) for k, v in by_stu.items()}
+        my_avg = avgs.get(st.id)
+        rank = 1 + sum(1 for v in avgs.values() if v > my_avg) if my_avg is not None else None
+        class_avg = sum(avgs.values()) / len(avgs) if avgs else None
+        ab = of_school(Absence).filter(Absence.student_id == st.id, Absence.date >= date(year, 9, 1),
+                                       Absence.date < date(year + 1, 9, 1)).all()
+        absn = (sum(1 for a in ab if not a.late and not a.justified), sum(1 for a in ab if not a.late and a.justified),
+                sum(1 for a in ab if a.late))
+        return render_template('bulletin.html', st=st, year=year, term=term, options=TERM_OPTIONS, rows=rows,
+                               my_avg=my_avg, rank=rank, n_rank=len(avgs), class_avg=class_avg, absn=absn,
+                               general=appreciation(my_avg), school=db.session.get(School, sid()))
+
+    # ------------------------------------------------------------------ modifier / supprimer
+    @app.route('/admin/students/<int:id_>/edit', methods=['GET', 'POST'])
+    @need(*BI_ROLES)
+    def student_edit(id_):
+        s = get_or_404(Student, id_)
+        classes = of_school(Classe).order_by(Classe.level, Classe.name).all()
+        if request.method == 'POST':
+            cl = of_school(Classe).filter_by(id=request.form.get('classe_id', type=int)).first()
+            fn, ln = request.form.get('first_name', '').strip(), request.form.get('last_name', '').strip()
+            if not (fn and ln and cl):
+                flash('Prénom, nom et classe obligatoires.', 'error')
+            else:
+                s.first_name, s.last_name, s.classe_id = fn, ln, cl.id
+                s.city = request.form.get('city', '').strip()
+                db.session.commit()
+                flash('Élève modifié.', 'ok')
+                return redirect(url_for('admin_students'))
+        fields = [('first_name', 'Prénom', 'text', s.first_name, None), ('last_name', 'Nom', 'text', s.last_name, None),
+                  ('city', 'Ville', 'text', s.city, None),
+                  ('classe_id', 'Classe', 'select', s.classe_id, [(c.id, c.name) for c in classes])]
+        return render_template('edit_form.html', title=f'Modifier {s.full_name}', fields=fields,
+                               action=url_for('student_edit', id_=s.id), back=url_for('admin_students'))
+
+    @app.route('/admin/students/<int:id_>/delete', methods=['POST'])
+    @need(*BI_ROLES)
+    def student_delete(id_):
+        s = get_or_404(Student, id_)
+        school = db.session.get(School, sid())
+        if s.user and s.user.username == f'eleve_{school.code}':
+            flash('Compte élève de démonstration protégé (il figure dans le fichier Word des comptes).', 'error')
+            return redirect(url_for('admin_students'))
+        name, uid, pid = s.full_name, s.user_id, s.parent_id
+        for M in (Grade, Absence, Invoice):
+            of_school(M).filter_by(student_id=s.id).delete(synchronize_session=False)
+        db.session.delete(s)
+        db.session.flush()
+        if uid:
+            User.query.filter_by(school_id=sid(), id=uid).delete(synchronize_session=False)
+        if pid and not of_school(Student).filter_by(parent_id=pid).first():
+            of_school(Message).filter(or_(Message.sender_id == pid, Message.recipient_id == pid)).delete(synchronize_session=False)
+            User.query.filter_by(school_id=sid(), id=pid, role='parent').delete(synchronize_session=False)
+        db.session.commit()
+        flash(f'{name} supprimé (notes, absences, factures et comptes associés).', 'ok')
+        return redirect(url_for('admin_students'))
+
+    @app.route('/admin/classes/<int:id_>/edit', methods=['GET', 'POST'])
+    @need(*BI_ROLES)
+    def class_edit(id_):
+        c = get_or_404(Classe, id_)
+        if request.method == 'POST':
+            try:
+                name = request.form['name'].strip()
+                level = int(request.form['level'])
+                cap = int(request.form['capacity'])
+                if not name or level not in range(1, 7) or cap < 1:
+                    raise ValueError
+            except (ValueError, KeyError):
+                flash('Données invalides.', 'error')
+            else:
+                c.name, c.level, c.capacity, c.room = name, level, cap, request.form.get('room', '').strip()
+                db.session.commit()
+                flash('Classe modifiée.', 'ok')
+                return redirect(url_for('admin_classes'))
+        fields = [('name', 'Nom', 'text', c.name, None), ('level', 'Niveau (1-6)', 'number', c.level, None),
+                  ('capacity', 'Capacité', 'number', c.capacity, None), ('room', 'Salle', 'text', c.room, None)]
+        return render_template('edit_form.html', title=f'Modifier {c.name}', fields=fields,
+                               action=url_for('class_edit', id_=c.id), back=url_for('admin_classes'))
+
+    @app.route('/admin/classes/<int:id_>/delete', methods=['POST'])
+    @need(*BI_ROLES)
+    def class_delete(id_):
+        c = get_or_404(Classe, id_)
+        if of_school(Student).filter_by(classe_id=c.id).first() or of_school(Slot).filter_by(classe_id=c.id).first():
+            flash('Suppression impossible : la classe contient encore des élèves ou des cours.', 'error')
+        else:
+            db.session.delete(c)
+            db.session.commit()
+            flash('Classe supprimée.', 'ok')
+        return redirect(url_for('admin_classes'))
+
+    @app.route('/finance/<int:id_>/edit', methods=['GET', 'POST'])
+    @need('admin', 'comptable')
+    def invoice_edit(id_):
+        inv = get_or_404(Invoice, id_)
+        if request.method == 'POST':
+            try:
+                amount = float(request.form['amount'].replace(',', '.'))
+                paid = float((request.form.get('paid_amount') or '0').replace(',', '.'))
+                due = date.fromisoformat(request.form['due_date'])
+                if amount <= 0 or paid < 0 or paid > amount:
+                    raise ValueError
+            except (ValueError, KeyError):
+                flash('Montant, montant payé ou date invalide (le payé ne peut pas dépasser le montant).', 'error')
+            else:
+                inv.label = request.form.get('label', '').strip() or inv.label
+                inv.amount, inv.due_date, inv.paid_amount = amount, due, paid
+                inv.paid_date = None if paid == 0 else (inv.paid_date or date.today())
+                db.session.commit()
+                flash('Facture modifiée.', 'ok')
+                return redirect(url_for('finance', f='all'))
+        fields = [('label', 'Libellé', 'text', inv.label, None), ('amount', 'Montant (TND)', 'number', inv.amount, None),
+                  ('due_date', 'Échéance', 'date', inv.due_date.isoformat(), None),
+                  ('paid_amount', 'Déjà payé (TND)', 'number', inv.paid_amount or 0, None)]
+        return render_template('edit_form.html', title=f'Modifier la facture de {inv.student.full_name}', fields=fields,
+                               action=url_for('invoice_edit', id_=inv.id), back=url_for('finance', f='all'))
+
+    @app.route('/finance/<int:id_>/delete', methods=['POST'])
+    @need('admin', 'comptable')
+    def invoice_delete(id_):
+        inv = get_or_404(Invoice, id_)
+        db.session.delete(inv)
+        db.session.commit()
+        flash('Facture supprimée.', 'ok')
+        return redirect(url_for('finance', f='all'))
 
     @app.errorhandler(403)
     def e403(e):

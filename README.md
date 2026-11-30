@@ -9,7 +9,7 @@ déployable dans le cloud, avec 10 tableaux de bord décisionnels.
 |---|---|
 | Multi-école (SaaS) | Chaque établissement est isolé (`school_id` sur toutes les tables, vérifié à chaque requête). Un super administrateur crée de nouvelles écoles. |
 | Multi-utilisateur | 6 profils + super admin : administrateur, directeur, enseignant, comptable, parent, élève. Droits contrôlés côté serveur (403 sinon). |
-| Gestion | Élèves, classes, enseignants, comptes, emplois du temps, notes/bulletins, absences/retards, paiements, messagerie et réclamations. |
+| Gestion | Élèves, classes, enseignants, comptes ; emplois du temps modifiables (détection des conflits classe/enseignant/salle) ; notes et bulletin imprimable (rang, moyenne de classe, appréciations) ; absences/retards ; absences et remplacements d'enseignants ; paiements ; messagerie et réclamations. Modification et suppression des élèves, classes et factures ; changement de mot de passe. |
 | Business Intelligence | 10 tableaux de bord : général, financier, pédagogique, absences, enseignants, emplois du temps/salles, inscriptions, communication, risques (Early Warning System), stratégique (prévisions, scénarios, recommandations). |
 | Sécurité | Mots de passe hachés, protection CSRF, sessions signées, en-têtes de sécurité, isolation multi-tenant testée. |
 

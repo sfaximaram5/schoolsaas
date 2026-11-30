@@ -291,4 +291,15 @@ def seed_school(cfg, cache):
         db.session.add(Message(school_id=sid, sender_id=p.id, recipient_id=directeur.id, kind='claim',
                                subject=sj, body="Bonjour, je vous contacte au sujet de cette demande. Cordialement.",
                                sent_at=sent, read_at=sent + timedelta(days=1) if i % 2 == 0 else None))
+
+    # --- absences d'enseignants et remplacements --------------------------------------------------
+    for _ in range(7):
+        t = rng.choice(teachers)
+        same = [x for x in teachers if x.id != t.id and x.subject_id == t.subject_id]
+        d0 = today - timedelta(days=rng.randint(2, 60))
+        while d0.weekday() >= 5:
+            d0 -= timedelta(days=1)
+        db.session.add(TeacherAbsence(school_id=sid, teacher_id=t.id,
+                                      substitute_id=rng.choice(same).id if same and rng.random() < 0.7 else None,
+                                      date=d0, reason=rng.choice(['Maladie', 'Formation', 'Raison personnelle'])))
     db.session.flush()

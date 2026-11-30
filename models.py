@@ -164,3 +164,15 @@ class Message(db.Model):
     read_at = db.Column(db.DateTime)
     sender = db.relationship('User', foreign_keys=[sender_id])
     recipient = db.relationship('User', foreign_keys=[recipient_id])
+
+
+class TeacherAbsence(db.Model):
+    __tablename__ = 'teacher_absences'
+    id = db.Column(db.Integer, primary_key=True)
+    school_id = db.Column(db.Integer, db.ForeignKey('schools.id'), nullable=False, index=True)
+    teacher_id = db.Column(db.Integer, db.ForeignKey('teachers.id'), nullable=False)
+    substitute_id = db.Column(db.Integer, db.ForeignKey('teachers.id'), nullable=True)
+    date = db.Column(db.Date, nullable=False)
+    reason = db.Column(db.String(120))
+    teacher = db.relationship('Teacher', foreign_keys=[teacher_id])
+    substitute = db.relationship('Teacher', foreign_keys=[substitute_id])

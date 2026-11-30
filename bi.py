@@ -90,6 +90,7 @@ class Ctx:
         self.invoices = q(Invoice).all()
         self.expenses = q(Expense).all()
         self.messages = q(Message).all()
+        self.tabs = q(TeacherAbsence).all()
         self.year_start = date(CURRENT_YEAR, 9, 1)
 
     def active_in(self, y):
@@ -305,6 +306,10 @@ def dash_teachers(c):
     by_level = Counter(c.cmap[s.classe_id].level for s in c.slots)
     by_sub_h = Counter(c.smap[s.subject_id].name for s in c.slots)
     rows, over, under = [], 0, 0
+    tn = {t.id: t.full_name for t in c.teachers}
+    n_abs = len(c.tabs)
+    n_rep = sum(1 for a in c.tabs if a.substitute_id)
+    per_abs = Counter(tn.get(a.teacher_id, '?') for a in c.tabs)
     for t in sorted(c.teachers, key=lambda t: -load[t.id]):
         h, w = load[t.id], t.weekly_hours
         if h > w * 1.05:
@@ -317,14 +322,20 @@ def dash_teachers(c):
     return dict(
         title='Enseignants & ressources humaines',
         kpis=[('Enseignants', len(c.teachers), ''), ('En surcharge', over, 'danger'), ('En sous-charge', under, 'warn'),
-              ('Heures hebdo planifiées', len(c.slots), '')],
-        alerts=([('danger', f'{over} enseignant(s) en surcharge horaire.')] if over else []) + ([('warn', f'{under} enseignant(s) en sous-charge.')] if under else []),
+              ('Heures hebdo planifiées', len(c.slots), ''),
+              ('Absences enseignants', n_abs, 'warn' if n_abs else 'ok'),
+              ('Taux de remplacement', f'{pct(n_rep, n_abs)} %' if n_abs else '-', 'ok' if n_abs == n_rep else 'danger')],
+        alerts=([('danger', f'{over} enseignant(s) en surcharge horaire.')] if over else []) + ([('warn', f'{under} enseignant(s) en sous-charge.')] if under else []) + ([('warn', f"{n_abs - n_rep} absence(s) d'enseignant sans remplaçant.")] if n_abs > n_rep else []),
         charts=[chart('c1', 'bar', 'Enseignants par matière', list(sub_count), [('Enseignants', list(sub_count.values()))]),
                 chart('c2', 'bar', 'Heures d\'enseignement par niveau', [f'Niveau {l}' for l in sorted(by_level)], [('Heures/semaine', [by_level[l] for l in sorted(by_level)])]),
                 chart('c3', 'doughnut', 'Répartition des heures par matière', list(by_sub_h), [('Heures', list(by_sub_h.values()))]),
                 chart('c4', 'bar', 'Charge horaire vs contrat', [t.full_name for t in c.teachers],
-                      [('Charge planifiée', [load[t.id] for t in c.teachers]), ('Heures contractuelles', [t.weekly_hours for t in c.teachers])])],
-        tables=[table('Charge horaire par enseignant', ['Enseignant', 'Matière', 'Heures planifiées', 'Contrat', 'Charge', 'Statut'], rows)])
+                      [('Charge planifiée', [load[t.id] for t in c.teachers]), ('Heures contractuelles', [t.weekly_hours for t in c.teachers])]),
+                chart('c5', 'bar', 'Absences par enseignant', list(per_abs), [('Absences', list(per_abs.values()))])],
+        tables=[table('Charge horaire par enseignant', ['Enseignant', 'Matière', 'Heures planifiées', 'Contrat', 'Charge', 'Statut'], rows),
+                table('Suivi des absences et des remplacements', ['Date', 'Enseignant absent', 'Motif', 'Remplaçant'],
+                      [[a.date.strftime('%d/%m/%Y'), tn.get(a.teacher_id, '?'), a.reason or '-', tn.get(a.substitute_id, '?') if a.substitute_id else 'Non remplacé'] for a in sorted(c.tabs, key=lambda a: a.date, reverse=True)],
+                      'Aucune absence enregistrée.')])
 
 
 def detect_conflicts(c):
