@@ -1,0 +1,8 @@
+{% extends 'base.html' %}
+{% block title %}{{ m.subject }}{% endblock %}
+{% block content %}
+<p><a href="{{ url_for('messages') }}">← Retour</a></p>
+<div class="card"><h1>{{ m.subject }}</h1>
+<p class="muted">De {{ m.sender.full_name }} à {{ m.recipient.full_name }} · {{ m.sent_at.strftime('%d/%m/%Y %H:%M') }} · {{ 'Réclamation' if m.kind == 'claim' else 'Message' }}</p>
+<p style="white-space:pre-wrap">{{ m.body }}</p></div>
+{% endblock %}

@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Nouveau message{% endblock %}
+{% block content %}
+<h1>{{ 'Réclamation / demande à la direction' if me.role == 'parent' else 'Message aux parents' }}</h1>
+<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">
+{% if me.role != 'parent' %}<div class="row"><label>Destinataires<select name="classe_id"><option value="">Tous les parents de l'école</option>{% for c in classes %}<option value="{{ c.id }}">Parents de {{ c.name }}</option>{% endfor %}</select></label></div>{% endif %}
+<div class="row"><label style="width:100%">Objet<input name="subject" required style="width:100%"></label></div>
+<div class="row"><label style="width:100%">Message<textarea name="body" required></textarea></label></div>
+<button>Envoyer</button></form>
+{% endblock %}

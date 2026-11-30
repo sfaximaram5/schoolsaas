@@ -1,0 +1,10 @@
+{% extends 'base.html' %}
+{% block title %}Notes{% endblock %}
+{% block content %}
+<h1>Notes — {{ classe.name }} · {{ subject.name }}</h1>
+<div class="tabs">{% for t in terms %}<a href="{{ url_for('grades_entry', cid=classe.id, term=t) }}" class="{{ 'on' if t == term }}">Trimestre {{ t }}</a>{% endfor %}</div>
+<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}">
+<table><thead><tr><th>Élève</th><th>Note /20 ({{ ylabel(CURRENT_YEAR) }}, T{{ term }})</th></tr></thead><tbody>
+{% for s in students %}<tr><td>{{ s.full_name }}</td><td><input name="g_{{ s.id }}" value="{{ existing.get(s.id, '') }}" style="width:90px" inputmode="decimal"></td></tr>{% endfor %}
+</tbody></table><p><button>Enregistrer les notes</button></p></form>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends 'base.html' %}
+{% block title %}Comptes{% endblock %}
+{% block content %}
+<h1>Comptes utilisateurs</h1>
+<div class="tabs"><a href="{{ url_for('admin_users') }}" class="{{ 'on' if not role }}">Tous</a>
+{% for k, v in ROLE_LABELS.items() if k != 'superadmin' %}<a href="{{ url_for('admin_users', role=k) }}" class="{{ 'on' if role == k }}">{{ v }}</a>{% endfor %}</div>
+<div class="card"><table><thead><tr><th>Nom</th><th>Rôle</th><th>Identifiant</th><th></th></tr></thead><tbody>
+{% for u in users %}<tr><td>{{ u.full_name }}</td><td>{{ ROLE_LABELS[u.role] }}</td><td>{{ u.username }}</td>
+<td><form method="post" action="{{ url_for('reset_password', id_=u.id, role=role) }}" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Réinitialiser le mot de passe</button></form></td></tr>{% endfor %}
+</tbody></table><p class="muted">Les mots de passe sont chiffrés (hachés) et ne sont jamais affichés ; la réinitialisation génère un mot de passe temporaire.</p></div>
+{% endblock %}

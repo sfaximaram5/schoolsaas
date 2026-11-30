@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}Établissements{% endblock %}
+{% block content %}
+<h1>Établissements (multi-école)</h1>
+<div class="card"><h2>Créer un établissement</h2>
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Nom<input name="name" required></label><label>Ville<input name="city"></label>
+  <label>Code (unique)<input name="code" required></label><button>Créer</button></form>
+<p class="muted">Un compte administrateur est créé automatiquement ; chaque école est totalement isolée des autres.</p></div>
+<div class="card"><table><thead><tr><th>École</th><th>Ville</th><th>Code</th><th>Élèves</th><th>Comptes</th></tr></thead><tbody>
+{% for s, n, u in rows %}<tr><td>{{ s.name }}</td><td>{{ s.city }}</td><td>{{ s.code }}</td><td>{{ n }}</td><td>{{ u }}</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

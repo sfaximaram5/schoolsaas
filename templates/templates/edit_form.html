@@ -1,0 +1,13 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}</h1>
+<form method="post" action="{{ action }}" class="card" style="max-width:560px"><input type="hidden" name="csrf" value="{{ csrf }}">
+{% for name, label, kind, value, opts in fields %}
+<div class="row"><label style="width:100%">{{ label }}
+{% if kind == 'select' %}<select name="{{ name }}" style="width:100%">{% for v, t in opts %}<option value="{{ v }}" {{ 'selected' if v == value }}>{{ t }}</option>{% endfor %}</select>
+{% else %}<input name="{{ name }}" type="{{ kind }}" value="{{ value if value is not none else '' }}" {% if kind == 'number' %}step="any"{% endif %} style="width:100%">{% endif %}
+</label></div>
+{% endfor %}
+<button>Enregistrer</button> <a class="btn" style="background:#e2e8f0;color:#1e293b" href="{{ back }}">Annuler</a></form>
+{% endblock %}

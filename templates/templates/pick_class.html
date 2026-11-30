@@ -1,0 +1,7 @@
+{% extends 'base.html' %}
+{% block title %}{{ title }}{% endblock %}
+{% block content %}
+<h1>{{ title }}{% if subject %} — {{ subject.name }}{% endif %}</h1>
+<div class="card"><p>Choisissez une classe :</p>
+<div class="tabs">{% for c in classes %}<a href="{{ url_for(endpoint, cid=c.id) }}">{{ c.name }}</a>{% else %}<span class="muted">Aucune classe.</span>{% endfor %}</div></div>
+{% endblock %}

@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Bulletin{% endblock %}
+{% block content %}
+<div class="tabs noprint">{% for y, t in options %}<a href="{{ url_for('bulletin', id_=st.id, year=y, term=t) }}" class="{{ 'on' if (y, t) == (year, term) }}">T{{ t }} {{ ylabel(y) }}</a>{% endfor %}</div>
+<div class="card">
+  <h1 style="text-align:center;margin-bottom:4px">Bulletin scolaire</h1>
+  <p style="text-align:center" class="muted">{{ school.name }} · {{ school.city }} — Trimestre {{ term }} · {{ ylabel(year) }}</p>
+  <table style="margin:14px 0"><tbody>
+    <tr><th>Élève</th><td>{{ st.full_name }}</td><th>Classe</th><td>{{ st.classe.name if st.classe else '-' }}</td></tr>
+    <tr><th>Moyenne générale</th><td><b>{{ '%.2f'|format(my_avg) if my_avg is not none else '-' }} / 20</b></td><th>Rang</th><td>{% if rank %}{{ rank }} / {{ n_rank }}{% else %}-{% endif %}</td></tr>
+    <tr><th>Moyenne de la classe</th><td>{{ '%.2f'|format(class_avg) if class_avg is not none else '-' }} / 20</td><th>Absences</th><td>{{ absn[0] }} non justifiée(s), {{ absn[1] }} justifiée(s), {{ absn[2] }} retard(s)</td></tr>
+  </tbody></table>
+  {% if rows %}
+  <table><thead><tr><th>Matière</th><th>Note /20</th><th>Moyenne de la classe</th><th>Appréciation</th></tr></thead><tbody>
+  {% for name, note, cavg, app in rows %}<tr><td>{{ name }}</td><td><b>{{ note }}</b></td><td>{{ cavg }}</td><td>{{ app }}</td></tr>{% endfor %}
+  </tbody></table>
+  {% else %}<p class="muted">Aucune note enregistrée pour ce trimestre.</p>{% endif %}
+  <p style="margin-top:16px"><b>Appréciation générale :</b> {{ general }}</p>
+  <div style="display:flex;justify-content:space-between;margin-top:42px"><span>Le directeur</span><span>Les parents</span></div>
+</div>
+<p class="noprint"><button onclick="window.print()">Imprimer / enregistrer en PDF</button></p>
+{% endblock %}

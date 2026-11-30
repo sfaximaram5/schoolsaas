@@ -1,0 +1,22 @@
+{% extends 'base.html' %}
+{% block title %}Gérer les emplois du temps{% endblock %}
+{% block content %}
+<h1>Gérer les emplois du temps</h1>
+<div class="tabs">{% for c in classes %}<a href="{{ url_for('timetable_edit', classe=c.id) }}" class="{{ 'on' if classe and c.id == classe.id }}">{{ c.name }}</a>{% endfor %}</div>
+{% if classe %}
+<div class="card" style="overflow-x:auto"><h2>{{ classe.name }}</h2>
+<table class="tt"><thead><tr><th>Heure</th>{% for d in DAYS %}<th>{{ d }}</th>{% endfor %}</tr></thead><tbody>
+{% for h in range(6) %}<tr><th>{{ HOURS[h] }}</th>
+{% for d in range(5) %}{% set s = grid.get((d, h)) %}<td>{% if s %}<div class="cell"><b>{{ s.subject.name }}</b><br>{{ s.teacher.full_name }}<br><span class="muted">{{ s.room }}</span>
+<form method="post" action="{{ url_for('timetable_delete', id_=s.id) }}" style="margin-top:4px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec" style="padding:2px 8px;font-size:12px" onclick="return confirm('Supprimer ce cours ?')">Supprimer</button></form></div>{% endif %}</td>{% endfor %}</tr>{% endfor %}
+</tbody></table></div>
+<div class="card"><h2>Ajouter un cours à {{ classe.name }}</h2>
+<form method="post" action="{{ url_for('timetable_add') }}" class="row"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="classe_id" value="{{ classe.id }}">
+  <label>Jour<select name="day">{% for d in DAYS %}<option value="{{ loop.index0 }}">{{ d }}</option>{% endfor %}</select></label>
+  <label>Heure<select name="hour">{% for h in HOURS %}<option value="{{ loop.index0 }}">{{ h }}</option>{% endfor %}</select></label>
+  <label>Enseignant<select name="teacher_id">{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }} — {{ t.subject.name }}</option>{% endfor %}</select></label>
+  <label>Salle<input name="room" value="{{ classe.room or '' }}"></label>
+  <button>Ajouter</button></form>
+<p class="muted">Les conflits (classe, enseignant ou salle déjà occupés sur le même créneau) sont refusés automatiquement.</p></div>
+{% else %}<div class="alert warn">Créez d'abord une classe (menu Classes).</div>{% endif %}
+{% endblock %}

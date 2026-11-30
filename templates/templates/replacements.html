@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+{% block title %}Absences enseignants{% endblock %}
+{% block content %}
+<h1>Absences et remplacements des enseignants</h1>
+<div class="card"><h2>Déclarer une absence</h2>
+<form method="post" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Enseignant absent<select name="teacher_id" required>{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }} — {{ t.subject.name }}</option>{% endfor %}</select></label>
+  <label>Date<input type="date" name="date" value="{{ today.isoformat() }}" required></label>
+  <label>Motif<input name="reason" placeholder="Maladie, formation..."></label>
+  <label>Remplaçant<select name="substitute_id"><option value="">— aucun —</option>{% for t in teachers %}<option value="{{ t.id }}">{{ t.full_name }} — {{ t.subject.name }}</option>{% endfor %}</select></label>
+  <button>Enregistrer</button></form></div>
+<div class="card"><table><thead><tr><th>Date</th><th>Enseignant absent</th><th>Motif</th><th>Remplaçant</th><th></th></tr></thead><tbody>
+{% for a in rows %}<tr><td>{{ a.date.strftime('%d/%m/%Y') }}</td><td>{{ a.teacher.full_name }}</td><td>{{ a.reason or '-' }}</td>
+<td>{% if a.substitute %}{{ a.substitute.full_name }}{% else %}<span class="badge danger">Non remplacé</span>
+<form method="post" action="{{ url_for('replacement_assign', id_=a.id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><select name="substitute_id">{% for t in teachers if t.id != a.teacher_id %}<option value="{{ t.id }}">{{ t.full_name }}</option>{% endfor %}</select> <button class="sec">Affecter</button></form>{% endif %}</td>
+<td><form method="post" action="{{ url_for('replacement_delete', id_=a.id) }}" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec" onclick="return confirm('Supprimer cette absence ?')">Supprimer</button></form></td></tr>
+{% else %}<tr><td colspan="5" class="muted">Aucune absence enregistrée.</td></tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}

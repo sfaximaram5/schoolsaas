@@ -1,0 +1,52 @@
+{% extends 'base.html' %}
+{% block title %}{{ d.title }}{% endblock %}
+{% block content %}
+{% if me.role != 'comptable' %}
+<div class="tabs">
+  {% for key, lab in [('general','Général'),('finance','Financier'),('pedagogy','Pédagogique'),('absences','Absences'),('teachers','Enseignants'),('resources','Salles & EDT'),('enrollment','Inscriptions'),('communication','Communication'),('risks','Risques (EWS)'),('strategy','Stratégique')] %}
+  <a href="{{ url_for('dashboard', name=key) }}" class="{{ 'on' if key == name }}">{{ lab }}</a>
+  {% endfor %}
+</div>
+{% endif %}
+<h1>{{ d.title }}</h1>
+{% for kind, text in d.alerts %}<div class="alert {{ kind }}">{{ text }}</div>{% endfor %}
+<div class="kpis">
+  {% for label, value, tone in d.kpis %}<div class="kpi {{ tone }}"><div class="l">{{ label }}</div><div class="v">{{ value }}</div></div>{% endfor %}
+</div>
+<div class="grid2">
+  {% for ch in d.charts %}<div class="card"><h2>{{ ch.title }}</h2><div class="chartbox"><canvas id="{{ ch.id }}"></canvas></div></div>{% endfor %}
+</div>
+{% for t in d.tables %}
+<div class="card"><h2>{{ t.title }}</h2>
+  {% if t.rows %}<div style="overflow-x:auto"><table><thead><tr>{% for h in t.headers %}<th>{{ h }}</th>{% endfor %}</tr></thead>
+  <tbody>{% for r in t.rows %}<tr>{% for v in r %}<td>{{ v }}</td>{% endfor %}</tr>{% endfor %}</tbody></table></div>
+  {% else %}<p class="muted">{{ t.empty }}</p>{% endif %}
+</div>
+{% endfor %}
+{% endblock %}
+{% block scripts %}
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+<script>
+const charts = {{ d.charts|tojson }};
+const PAL = ['#2563eb','#10b981','#f59e0b','#ef4444','#8b5cf6','#06b6d4','#ec4899','#84cc16','#f97316','#14b8a6'];
+charts.forEach(c => {
+  const pie = ['doughnut','pie'].includes(c.kind);
+  const line = c.kind === 'line';
+  const ds = c.datasets.map((d, i) => ({
+    label: d.label, data: d.data,
+    backgroundColor: pie ? PAL : (line ? PAL[i % PAL.length] : PAL[i % PAL.length] + 'cc'),
+    borderColor: pie ? '#fff' : PAL[i % PAL.length],
+    borderWidth: line ? 2.5 : 1, tension: .3, fill: false, spanGaps: false,
+    borderDash: d.dash ? [6, 5] : [], pointRadius: c.kind === 'scatter' ? 4 : 3
+  }));
+  const horiz = c.kind === 'hbar';
+  new Chart(document.getElementById(c.id), {
+    type: horiz ? 'bar' : c.kind,
+    data: { labels: c.labels, datasets: ds },
+    options: { responsive: true, maintainAspectRatio: false, indexAxis: horiz ? 'y' : 'x',
+      plugins: { legend: { display: ds.length > 1 || pie } },
+      scales: pie ? {} : { y: { beginAtZero: c.kind !== 'scatter' }, x: c.kind === 'scatter' ? { title: { display: true, text: 'Absences' } } : {} } }
+  });
+});
+</script>
+{% endblock %}

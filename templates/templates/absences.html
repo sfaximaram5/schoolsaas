@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Absences{% endblock %}
+{% block content %}
+<h1>Appel — {{ classe.name }}</h1>
+<form method="get" class="row"><label>Date<input type="date" name="date" value="{{ day.isoformat() }}" onchange="this.form.submit()"></label></form>
+<form method="post" class="card"><input type="hidden" name="csrf" value="{{ csrf }}"><input type="hidden" name="date" value="{{ day.isoformat() }}">
+<table><thead><tr><th>Élève</th><th>Présent</th><th>Absent</th><th>Retard</th><th>Justifié</th></tr></thead><tbody>
+{% for s in students %}{% set a = cur.get(s.id) %}{% set st = '' if not a else ('late' if a.late else 'abs') %}
+<tr><td>{{ s.full_name }}</td>
+<td><input type="radio" name="s_{{ s.id }}" value="" {{ 'checked' if not st }}></td>
+<td><input type="radio" name="s_{{ s.id }}" value="abs" {{ 'checked' if st == 'abs' }}></td>
+<td><input type="radio" name="s_{{ s.id }}" value="late" {{ 'checked' if st == 'late' }}></td>
+<td><input type="checkbox" name="j_{{ s.id }}" {{ 'checked' if a and a.justified }}></td></tr>{% endfor %}
+</tbody></table><p><button>Enregistrer l'appel</button></p></form>
+{% endblock %}

@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Paiements{% endblock %}
+{% block content %}
+<h1>Paiements des frais de scolarité</h1>
+{% if me.role in ('admin','comptable') %}
+<div class="card"><h2>Ajouter un paiement</h2>
+<form method="post" action="{{ url_for('add_payment') }}" class="row"><input type="hidden" name="csrf" value="{{ csrf }}">
+  <label>Élève<select name="student_id" required>{% for s in students %}<option value="{{ s.id }}">{{ s.full_name }}{% if s.classe %} ({{ s.classe.name }}){% endif %}</option>{% endfor %}</select></label>
+  <label>Libellé<input name="label" placeholder="Ex : Scolarité 12/2026"></label>
+  <label>Montant (TND)<input name="amount" required inputmode="decimal" style="width:100px"></label>
+  <label>Échéance<input type="date" name="due_date" value="{{ today.isoformat() }}" required></label>
+  <label>Déjà payé (TND)<input name="paid_amount" value="0" inputmode="decimal" style="width:100px"></label>
+  <button>Ajouter</button></form>
+<p class="muted">Mettez « Déjà payé » égal au montant pour enregistrer un paiement entièrement réglé.</p>
+<form method="post" action="{{ url_for('generate_invoices') }}" style="margin-top:8px"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec">Générer les échéances des élèves qui n'en ont pas</button></form></div>
+{% endif %}
+<div class="tabs">
+  {% for k, l in [('late','En retard'),('upcoming','À venir'),('paid','Payées'),('all','Toutes')] %}<a href="{{ url_for('finance', f=k) }}" class="{{ 'on' if flt == k }}">{{ l }}</a>{% endfor %}
+</div>
+<form method="get" class="row"><input type="hidden" name="f" value="{{ flt }}"><label>Rechercher un élève<input name="q" value="{{ search }}"></label><button class="sec">Filtrer</button></form>
+<div class="card"><p class="muted">{{ total }} facture(s){% if total > 200 %} — 200 premières affichées{% endif %}</p>
+<table><thead><tr><th>Élève</th><th>Libellé</th><th>Échéance</th><th>Montant</th><th>Payé</th><th>Statut</th>{% if me.role in ('admin','comptable') %}<th>Encaisser</th><th></th>{% endif %}</tr></thead><tbody>
+{% for i in invs %}{% set rest = i.amount - (i.paid_amount or 0) %}
+<tr><td>{{ i.student.full_name }}</td><td>{{ i.label }}</td><td>{{ i.due_date.strftime('%d/%m/%Y') }}</td><td>{{ '%.0f'|format(i.amount) }} TND</td><td>{{ '%.0f'|format(i.paid_amount or 0) }} TND</td>
+<td>{% if rest < 0.01 %}<span class="badge ok">Payée</span>{% elif i.due_date <= today %}<span class="badge danger">En retard</span>{% else %}<span class="badge">À venir</span>{% endif %}</td>
+{% if me.role in ('admin','comptable') %}<td>{% if rest >= 0.01 %}<form method="post" action="{{ url_for('pay', id_=i.id) }}" class="row" style="margin:0"><input type="hidden" name="csrf" value="{{ csrf }}"><input name="amount" value="{{ '%.0f'|format(rest) }}" style="width:80px"><button>OK</button></form>{% endif %}</td><td style="white-space:nowrap"><a href="{{ url_for('invoice_edit', id_=i.id) }}">Modifier</a> <form method="post" action="{{ url_for('invoice_delete', id_=i.id) }}" style="display:inline"><input type="hidden" name="csrf" value="{{ csrf }}"><button class="sec" onclick="return confirm('Supprimer cette facture ?')">Supprimer</button></form></td>{% endif %}</tr>{% endfor %}
+</tbody></table></div>
+{% endblock %}
